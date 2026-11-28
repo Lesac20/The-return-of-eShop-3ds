@@ -15,15 +15,23 @@ jobs:
       - name: Recuperer le projet
         uses: actions/checkout@v4
 
+      - name: Verifier les fichiers
+        run: |
+          echo "Contenu du depot :"
+          ls -la
+          echo "Contenu de soucre :"
+          ls -la soucre
+          echo "Contenu du Makefile :"
+          cat Makefile
+
       - name: Compiler le projet 3DS
         run: make
 
       - name: Recuperer le fichier compile
         uses: actions/upload-artifact@v4
         with:
-          name: application-3DS
+          name: ReturnOfEShop
           path: |
             **/*.3dsx
             **/*.cia
           if-no-files-found: warn
-          
