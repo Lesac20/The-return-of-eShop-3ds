@@ -1,216 +1,174 @@
+
 #include <3ds.h>
 #include <citro2d.h>
+#include <citro3d.h>
 #include <stdio.h>
 #include <string.h>
 
-#define SCREEN_W 400.0f
-#define SCREEN_H 240.0f
-#define BOTTOM_W 320.0f
-#define CATEGORY_COUNT 7
+#define SCREEN_WIDTH  400
+#define SCREEN_HEIGHT 240
+#define BOTTOM_WIDTH  320
+#define BOTTOM_HEIGHT 240
 
-static C3D_RenderTarget *topTarget;
-static C3D_RenderTarget *bottomTarget;
-static C2D_TextBuf textBuf;
+#define COLOR_BG       C2D_Color32(12, 24, 55, 255)
+#define COLOR_PANEL    C2D_Color32(24, 48, 91, 255)
+#define COLOR_SELECTED C2D_Color32(35, 105, 190, 255)
+#define COLOR_WHITE    C2D_Color32(255, 255, 255, 255)
+#define COLOR_LIGHT    C2D_Color32(185, 210, 240, 255)
+#define COLOR_BLUE     C2D_Color32(40, 130, 230, 255)
 
-static const char *categories[CATEGORY_COUNT] = {
+static const char *categories[] = {
     "Nouveautes Revival",
     "Populaires",
     "Categories",
-    "Homebrews",
+    "GameBrew / Homebrews",
     "Recherche",
     "Recommandations",
     "Favoris"
 };
 
-static const char *categoryInfo[CATEGORY_COUNT] = {
-    "Les dernieres fiches ajoutees au catalogue.",
-    "Les jeux et applications les plus consultes.",
-    "Explore le catalogue par genre.",
-    "Une selection de logiciels homebrew.",
-    "La recherche en ligne sera ajoutee plus tard.",
-    "Des idees a decouvrir prochainement.",
-    "Tes elements favoris seront affiches ici."
-};
-
-static C2D_Text titleText;
-static C2D_Text subtitleText;
-static C2D_Text categoryText[CATEGORY_COUNT];
-static C2D_Text statusText;
-static C2D_Text itemOne;
-static C2D_Text itemTwo;
-static C2D_Text itemThree;
-static C2D_Text touchHint;
+#define CATEGORY_COUNT 7
 
 static int selectedCategory = 0;
 static bool showInfo = false;
 
-static u32 rgba(u8 r, u8 g, u8 b, u8 a)
+static void drawText(float x, float y, float scale,
+                     u32 color, const char *text)
 {
-    return C2D_Color32(r, g, b, a);
-}
+    C2D_TextBuf buffer = C2D_TextBufNew(256);
+    C2D_Text parsedText;
 
-static void parseText(C2D_Text *text, const char *value)
-{
-    C2D_TextParse(text, textBuf, value);
-    C2D_TextOptimize(text);
-}
+    C2D_TextParse(&parsedText, buffer, text);
+    C2D_TextOptimize(&parsedText);
 
-static void drawText(const C2D_Text *text, float x, float y,
-                     float scale, u32 color)
-{
-    C2D_DrawText(text, C2D_WithColor, x, y, 0.5f,
+    C2D_DrawText(&parsedText, 0, x, y, 0.5f,
                  scale, scale, color);
-}
 
-static void initText(void)
-{
-    textBuf = C2D_TextBufNew(8192);
-
-    parseText(&titleText, "THE RETURN OF ESHOP");
-    parseText(&subtitleText, "Le revival de la Nintendo 3DS");
-    parseText(&statusText, "PROTOTYPE 0.2  |  CATALOGUE DEMO");
-    parseText(&itemOne, "Catalogue en preparation");
-    parseText(&itemTwo, "Les fiches de jeux arriveront ici");
-    parseText(&itemThree, "Connexion serveur non configuree");
-    parseText(&touchHint, "TOUCHE une rubrique ou utilise la croix");
-
-    for (int i = 0; i < CATEGORY_COUNT; i++)
-        parseText(&categoryText[i], categories[i]);
+    C2D_TextBufDelete(buffer);
 }
 
 static void drawTopScreen(void)
 {
-    C2D_TargetClear(topTarget, rgba(20, 42, 91, 255));
-    C2D_SceneBegin(topTarget);
+    C2D_TargetClear(C2D_GetScreenTarget(GFX_TOP), COLOR_BG);
+    C2D_SceneBegin(C2D_GetScreenTarget(GFX_TOP));
 
-    /* Bandeau */
-    C2D_DrawRectSolid(0, 0, 0.1f, SCREEN_W, 48, rgba(10, 25, 59, 255));
-    C2D_DrawRectSolid(16, 14, 0.2f, 30, 22, rgba(65, 155, 238, 255));
-    C2D_DrawRectSolid(22, 8, 0.2f, 18, 8, rgba(65, 155, 238, 255));
+    C2D_DrawRectSolid(0, 0, 0, SCREEN_WIDTH, 65, COLOR_BLUE);
 
-    drawText(&titleText, 58, 12, 0.58f, rgba(255, 255, 255, 255));
-    drawText(&subtitleText, 20, 65, 0.48f, rgba(192, 220, 255, 255));
+    drawText(18, 12, 0.8f, COLOR_WHITE, "THE RETURN OF ESHOP");
+    drawText(20, 42, 0.45f, COLOR_WHITE,
+             "Le retour de la boutique Nintendo 3DS");
 
-    /* Panneau principal */
-    C2D_DrawRectSolid(18, 94, 0.1f, 364, 112, rgba(245, 249, 255, 255));
-    C2D_DrawRectSolid(18, 94, 0.2f, 7, 112, rgba(54, 145, 232, 255));
+    C2D_DrawRectSolid(18, 85, 0, 364, 112, COLOR_PANEL);
 
-    drawText(&categoryText[selectedCategory], 38, 108, 0.62f,
-             rgba(20, 50, 100, 255));
+    drawText(30, 98, 0.65f, COLOR_WHITE,
+             categories[selectedCategory]);
 
-    if (showInfo) {
-        /* Le texte d'information est volontairement court pour l'ecran 3DS. */
-        C2D_DrawRectSolid(30, 140, 0.2f, 340, 52, rgba(225, 237, 252, 255));
-        drawText(&itemOne, 42, 149, 0.48f, rgba(35, 65, 105, 255));
-        drawText(&itemTwo, 42, 169, 0.42f, rgba(55, 75, 105, 255));
-    } else {
-        drawText(&itemOne, 38, 145, 0.52f, rgba(35, 65, 105, 255));
-        drawText(&itemTwo, 38, 166, 0.45f, rgba(55, 75, 105, 255));
+    drawText(30, 135, 0.45f, COLOR_LIGHT,
+             "Bienvenue dans votre nouvelle boutique !");
+
+    drawText(30, 158, 0.4f, COLOR_LIGHT,
+             "Prototype 0.2 - Version de demonstration");
+
+    if (showInfo)
+    {
+        C2D_DrawRectSolid(18, 205, 0, 364, 25, COLOR_SELECTED);
+        drawText(25, 211, 0.35f, COLOR_WHITE,
+                 "A : Fermer les informations");
     }
-
-    drawText(&statusText, 20, 218, 0.38f, rgba(180, 210, 245, 255));
 }
 
 static void drawBottomScreen(void)
 {
-    C2D_TargetClear(bottomTarget, rgba(232, 240, 250, 255));
-    C2D_SceneBegin(bottomTarget);
+    C2D_TargetClear(C2D_GetScreenTarget(GFX_BOTTOM), COLOR_BG);
+    C2D_SceneBegin(C2D_GetScreenTarget(GFX_BOTTOM));
 
-    C2D_DrawRectSolid(0, 0, 0.1f, BOTTOM_W, 34, rgba(25, 74, 139, 255));
-    /* Petit bandeau de navigation */
-    C2D_DrawRectSolid(0, 34, 0.1f, BOTTOM_W, 2, rgba(87, 174, 245, 255));
+    drawText(12, 10, 0.55f, COLOR_WHITE, "MENU");
 
-    for (int i = 0; i < CATEGORY_COUNT; i++) {
-        float y = 43.0f + (float)i * 26.0f;
+    for (int i = 0; i < CATEGORY_COUNT; i++)
+    {
+        float y = 38.0f + (float)i * 27.0f;
 
-        if (i == selectedCategory)
-            C2D_DrawRectSolid(8, y - 3, 0.2f, 304, 23,
-                              rgba(65, 145, 225, 255));
-        else
-            C2D_DrawRectSolid(8, y - 3, 0.2f, 304, 23,
-                              rgba(250, 252, 255, 255));
+        u32 color = (i == selectedCategory)
+                    ? COLOR_SELECTED
+                    : COLOR_PANEL;
 
-        u32 textColor = (i == selectedCategory)
-                      ? rgba(255, 255, 255, 255)
-                      : rgba(35, 60, 90, 255);
+        C2D_DrawRectSolid(8, y, 0, 304, 23, color);
 
-        drawText(&categoryText[i], 18, y + 1, 0.43f, textColor);
+        drawText(16, y + 5, 0.4f, COLOR_WHITE,
+                 categories[i]);
     }
 
-    C2D_DrawRectSolid(8, 229, 0.2f, 304, 1, rgba(170, 190, 215, 255));
-    drawText(&touchHint, 10, 215, 0.31f, rgba(65, 85, 110, 255));
+    drawText(10, 228, 0.3f, COLOR_LIGHT,
+             "START : Quitter");
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    (void)argc;
-    (void)argv;
-
     gfxInitDefault();
-
-    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) {
-        gfxExit();
-        return 1;
-    }
-
-    if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS)) {
-        C3D_Fini();
-        gfxExit();
-        return 1;
-    }
-
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
-    topTarget = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
-    bottomTarget = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
-    initText();
+    consoleInit(GFX_BOTTOM, NULL);
 
-    while (aptMainLoop()) {
+    while (aptMainLoop())
+    {
         hidScanInput();
-        u32 keysDown = hidKeysDown();
 
-        if (keysDown & KEY_START)
+        u32 pressedKeys = hidKeysDown();
+
+        if (pressedKeys & KEY_START)
             break;
 
-        if (keysDown & KEY_UP) {
+        if (pressedKeys & KEY_UP)
+        {
             selectedCategory--;
+
             if (selectedCategory < 0)
                 selectedCategory = CATEGORY_COUNT - 1;
         }
 
-        if (keysDown & KEY_DOWN) {
+        if (pressedKeys & KEY_DOWN)
+        {
             selectedCategory++;
+
             if (selectedCategory >= CATEGORY_COUNT)
                 selectedCategory = 0;
         }
 
-        if (keysDown & KEY_A)
+        if (pressedKeys & KEY_A)
             showInfo = !showInfo;
 
-        if (keysDown & KEY_B)
+        if (pressedKeys & KEY_B)
             showInfo = false;
 
-        touchPosition touch;
-        hidTouchRead(&touch);
-        if (keysDown & KEY_TOUCH) {
-            if (touch.py >= 40 && touch.py < 226) {
-                int row = (touch.py - 40) / 26;
-                if (row >= 0 && row < CATEGORY_COUNT) {
-                    selectedCategory = row;
-                    showInfo = true;
+        if (pressedKeys & KEY_TOUCH)
+        {
+            touchPosition touch;
+            hidTouchRead(&touch);
+
+            if (touch.py >= 38 && touch.py < 227)
+            {
+                int index = (touch.py - 38) / 27;
+
+                if (index >= 0 && index < CATEGORY_COUNT)
+                {
+                    selectedCategory = index;
+                    showInfo = false;
                 }
             }
         }
 
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         drawTopScreen();
         drawBottomScreen();
+
+        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C3D_FrameEnd(0);
     }
 
-    C2D_TextBufDelete(textBuf);
     C2D_Fini();
     C3D_Fini();
     gfxExit();
+
     return 0;
 }
