@@ -1,7 +1,5 @@
 
-#---------------------------------------------------------------------------------
 .SUFFIXES:
-#---------------------------------------------------------------------------------
 
 ifeq ($(strip $(DEVKITARM)),)
 $(error "DEVKITARM n'est pas defini")
@@ -10,22 +8,19 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
-#---------------------------------------------------------------------------------
-# Configuration du projet
-#---------------------------------------------------------------------------------
+# Nom de l'application
+TARGET := ReturnOfeShop
 
-TARGET      := ReturnOfeShop
-BUILD       := build
-SOURCES     := source
-DATA        := data
-INCLUDES    := include
-GRAPHICS    := gfx
-GFXBUILD    := $(BUILD)
+# Dossiers du projet
+BUILD := build
+SOURCES := source
+INCLUDES := include
+GRAPHICS := gfx
 
-#---------------------------------------------------------------------------------
+# Le catalogue JSON sera integre dans le RomFS
+ROMFS := data
+
 # Architecture Nintendo 3DS
-#---------------------------------------------------------------------------------
-
 ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
 CFLAGS := -g -Wall -O2 -mword-relocations \
@@ -35,7 +30,7 @@ CFLAGS := -g -Wall -O2 -mword-relocations \
 CFLAGS += $(INCLUDE) -D__3DS__
 
 CXXFLAGS := $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
-ASFLAGS  := -g $(ARCH)
+ASFLAGS := -g $(ARCH)
 
 LDFLAGS = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
@@ -43,9 +38,12 @@ LDFLAGS = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 LIBS := -lcitro2d -lcitro3d -lctru -lm
 LIBDIRS := $(CTRULIB)
 
-#---------------------------------------------------------------------------------
+# Ne pas compiler les fichiers JSON comme du code
+DATA :=
+
+# -----------------------------------------------------------------
 # Compilation
-#---------------------------------------------------------------------------------
+# -----------------------------------------------------------------
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 
@@ -53,8 +51,7 @@ export OUTPUT := $(CURDIR)/$(TARGET)
 export TOPDIR := $(CURDIR)
 
 export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
-                $(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir)) \
-                $(foreach dir,$(DATA),$(CURDIR)/$(dir))
+                $(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir))
 
 export DEPSDIR := $(CURDIR)/$(BUILD)
 
@@ -66,7 +63,8 @@ PICAFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
 
 GFXFILES := $(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
-BINFILES := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+
+BINFILES :=
 
 ifeq ($(strip $(CPPFILES)),)
 export LD := $(CC)
@@ -83,8 +81,7 @@ endif
 
 export OFILES_SOURCES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
 
-export OFILES_BIN := $(addsuffix .o,$(BINFILES)) \
-                     $(PICAFILES:.v.pica=.shbin.o) \
+export OFILES_BIN := $(PICAFILES:.v.pica=.shbin.o) \
                      $(SHLISTFILES:.shlist=.shbin.o) \
                      $(addsuffix .o,$(T3XFILES))
 
@@ -92,7 +89,6 @@ export OFILES := $(OFILES_BIN) $(OFILES_SOURCES)
 
 export HFILES := $(PICAFILES:.v.pica=_shbin.h) \
                  $(SHLISTFILES:.shlist=_shbin.h) \
-                 $(addsuffix .h,$(subst .,_,$(BINFILES))) \
                  $(GFXFILES:.t3s=.h)
 
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
@@ -126,16 +122,11 @@ endif
 
 .PHONY: all clean
 
-all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(BUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(BUILD):
 	@mkdir -p $@
-
-ifneq ($(GFXBUILD),$(BUILD))
-$(GFXBUILD):
-	@mkdir -p $@
-endif
 
 ifneq ($(DEPSDIR),$(BUILD))
 $(DEPSDIR):
@@ -144,7 +135,7 @@ endif
 
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf
 
 $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 	@echo $(notdir $<)
@@ -152,27 +143,24 @@ $(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
 
 else
 
-#---------------------------------------------------------------------------------
 # Generation du programme
-#---------------------------------------------------------------------------------
+$(OUTPUT).3dsx : $(OUTPUT).elf $(_3DSXDEPS)
 
-$(OUTPUT).3dsx: $(OUTPUT).elf $(_3DSXDEPS)
+$(OFILES_SOURCES) : $(HFILES)
 
-$(OFILES_SOURCES): $(HFILES)
+$(OUTPUT).elf : $(OFILES)
 
-$(OUTPUT).elf: $(OFILES)
-
-%.bin.o %_bin.h: %.bin
+%.bin.o %_bin.h : %.bin
 	@echo $(notdir $<)
 	@$(bin2o)
 
-.PRECIOUS: %.t3x %.shbin
+.PRECIOUS : %.t3x %.shbin
 
-%.t3x.o %_t3x.h: %.t3x
+%.t3x.o %_t3x.h : %.t3x
 	$(SILENTMSG) $(notdir $<)
 	$(bin2o)
 
-%.shbin.o %_shbin.h: %.shbin
+%.shbin.o %_shbin.h : %.shbin
 	$(SILENTMSG) $(notdir $<)
 	$(bin2o)
 
