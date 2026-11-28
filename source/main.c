@@ -3,12 +3,6 @@
 #include <citro2d.h>
 #include <citro3d.h>
 #include <stdio.h>
-#include <string.h>
-
-#define SCREEN_WIDTH  400
-#define SCREEN_HEIGHT 240
-#define BOTTOM_WIDTH  320
-#define BOTTOM_HEIGHT 240
 
 #define COLOR_BG       C2D_Color32(12, 24, 55, 255)
 #define COLOR_PANEL    C2D_Color32(24, 48, 91, 255)
@@ -17,7 +11,9 @@
 #define COLOR_LIGHT    C2D_Color32(185, 210, 240, 255)
 #define COLOR_BLUE     C2D_Color32(40, 130, 230, 255)
 
-static const char *categories[] = {
+#define CATEGORY_COUNT 7
+
+static const char *categories[CATEGORY_COUNT] = {
     "Nouveautes Revival",
     "Populaires",
     "Categories",
@@ -27,10 +23,11 @@ static const char *categories[] = {
     "Favoris"
 };
 
-#define CATEGORY_COUNT 7
-
 static int selectedCategory = 0;
 static bool showInfo = false;
+
+static C3D_RenderTarget *topScreen;
+static C3D_RenderTarget *bottomScreen;
 
 static void drawText(float x, float y, float scale,
                      u32 color, const char *text)
@@ -49,12 +46,14 @@ static void drawText(float x, float y, float scale,
 
 static void drawTopScreen(void)
 {
-    C2D_TargetClear(C2D_GetScreenTarget(GFX_TOP), COLOR_BG);
-    C2D_SceneBegin(C2D_GetScreenTarget(GFX_TOP));
+    C2D_TargetClear(topScreen, COLOR_BG);
+    C2D_SceneBegin(topScreen);
 
-    C2D_DrawRectSolid(0, 0, 0, SCREEN_WIDTH, 65, COLOR_BLUE);
+    C2D_DrawRectSolid(0, 0, 0, 400, 65, COLOR_BLUE);
 
-    drawText(18, 12, 0.8f, COLOR_WHITE, "THE RETURN OF ESHOP");
+    drawText(18, 12, 0.8f, COLOR_WHITE,
+             "THE RETURN OF ESHOP");
+
     drawText(20, 42, 0.45f, COLOR_WHITE,
              "Le retour de la boutique Nintendo 3DS");
 
@@ -67,11 +66,13 @@ static void drawTopScreen(void)
              "Bienvenue dans votre nouvelle boutique !");
 
     drawText(30, 158, 0.4f, COLOR_LIGHT,
-             "Prototype 0.2 - Version de demonstration");
+             "Prototype 0.2 - Demonstration");
 
     if (showInfo)
     {
-        C2D_DrawRectSolid(18, 205, 0, 364, 25, COLOR_SELECTED);
+        C2D_DrawRectSolid(18, 205, 0, 364, 25,
+                          COLOR_SELECTED);
+
         drawText(25, 211, 0.35f, COLOR_WHITE,
                  "A : Fermer les informations");
     }
@@ -79,8 +80,8 @@ static void drawTopScreen(void)
 
 static void drawBottomScreen(void)
 {
-    C2D_TargetClear(C2D_GetScreenTarget(GFX_BOTTOM), COLOR_BG);
-    C2D_SceneBegin(C2D_GetScreenTarget(GFX_BOTTOM));
+    C2D_TargetClear(bottomScreen, COLOR_BG);
+    C2D_SceneBegin(bottomScreen);
 
     drawText(12, 10, 0.55f, COLOR_WHITE, "MENU");
 
@@ -105,11 +106,21 @@ static void drawBottomScreen(void)
 int main(void)
 {
     gfxInitDefault();
+
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
 
-    consoleInit(GFX_BOTTOM, NULL);
+    topScreen = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    bottomScreen = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+
+    if (!topScreen || !bottomScreen)
+    {
+        C2D_Fini();
+        C3D_Fini();
+        gfxExit();
+        return 1;
+    }
 
     while (aptMainLoop())
     {
@@ -159,10 +170,11 @@ int main(void)
             }
         }
 
+        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+
         drawTopScreen();
         drawBottomScreen();
 
-        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C3D_FrameEnd(0);
     }
 
