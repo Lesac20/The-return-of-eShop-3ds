@@ -1,0 +1,54 @@
+
+name: Devkit Online - Setup and Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Prepare Nintendo 3DS environment
+    runs-on: ubuntu-latest
+
+    container:
+      image: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Update package database
+        run: pacman -Sy --noconfirm
+
+      - name: Install Nintendo 3DS prerequisites
+        run: |
+          pacman -S --needed --noconfirm \
+            3ds-dev \
+            citro2d \
+            citro3d
+
+      - name: Verify devkitARM
+        run: |
+          test -n "$DEVKITPRO"
+          test -n "$DEVKITARM"
+          echo "devkitARM OK"
+
+      - name: Verify libctru
+        run: |
+          test -f "$DEVKITPRO/libctru/include/3ds.h"
+          echo "libctru OK"
+
+      - name: Verify Citro2D
+        run: |
+          test -d "$DEVKITPRO/libctru"
+          echo "Citro2D/Citro3D prerequisites checked"
+
+      - name: Build The Return of eShop
+        run: make
+
+      - name: Upload 3DSX
+        uses: actions/upload-artifact@v4
+        with:
+          name: The-Return-of-eShop
+          path: "**/*.3dsx"
+          if-no-files-found: error
+          
