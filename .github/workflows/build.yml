@@ -1,5 +1,5 @@
 
-name: Devkit Online - Nintendo 3DS
+name: Devkit Online - The Return of eShop
 
 on:
   workflow_dispatch:
@@ -15,23 +15,19 @@ jobs:
       - name: Recuperer le projet
         uses: actions/checkout@v4
 
-      - name: Verifier les fichiers
+      - name: Verifier devkitPro
         run: |
-          echo "Contenu du depot :"
-          ls -la
-          echo "Contenu de soucre :"
-          ls -la soucre
-          echo "Contenu du Makefile :"
-          cat Makefile
+          echo "DEVKITPRO=$DEVKITPRO"
+          echo "DEVKITARM=$DEVKITARM"
+          test -f "$DEVKITPRO/libctru/include/3ds.h"
 
-      - name: Compiler le projet 3DS
+      - name: Compiler
         run: make
 
-      - name: Recuperer le fichier compile
+      - name: Publier le fichier 3DSX
         uses: actions/upload-artifact@v4
         with:
-          name: ReturnOfEShop
-          path: |
-            **/*.3dsx
-            **/*.cia
-          if-no-files-found: warn
+          name: The-Return-of-eShop
+          path: "**/*.3dsx"
+          if-no-files-found: error
+          
