@@ -1,35 +1,169 @@
 
-name: Devkit Online - The Return of eShop
+.SUFFIXES:
 
-on:
-  workflow_dispatch:
+ifeq ($(strip $(DEVKITARM)),)
+$(error "DEVKITARM n'est pas defini")
+endif
 
-jobs:
-  build:
-    name: Build Nintendo 3DS
-    runs-on: ubuntu-latest
+TOPDIR ?= $(CURDIR)
+include $(DEVKITARM)/3ds_rules
 
-    container:
-      image: devkitpro/devkitarm:latest
+# Nom de l'application
+TARGET := ReturnOfeShop
 
-    steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
+# Dossiers du projet
+BUILD := build
+SOURCES := source
+INCLUDES := include
+GRAPHICS := gfx
 
-      - name: Verify devkitPro
-        run: |
-          echo "DEVKITPRO=$DEVKITPRO"
-          echo "DEVKITARM=$DEVKITARM"
-          test -f "$DEVKITPRO/libctru/include/3ds.h"
-          echo "libctru is ready!"
+# Le catalogue JSON sera integre dans le RomFS
+ROMFS := data
 
-      - name: Build application
-        run: make
+# Architecture Nintendo 3DS
+ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
-      - name: Upload 3DSX
-        uses: actions/upload-artifact@v4
-        with:
-          name: The-Return-of-eShop
-          path: "**/*.3dsx"
-          if-no-files-found: error
-          
+CFLAGS := -g -Wall -O2 -mword-relocations \
+          -ffunction-sections \
+          $(ARCH)
+
+CFLAGS += $(INCLUDE) -D__3DS__
+
+CXXFLAGS := $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
+ASFLAGS := -g $(ARCH)
+
+LDFLAGS = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+
+# Bibliotheques
+LIBS := -lcitro2d -lcitro3d -lctru -lm
+LIBDIRS := $(CTRULIB)
+
+# Ne pas compiler les fichiers JSON comme du code
+DATA :=
+
+# -----------------------------------------------------------------
+# Compilation
+# -----------------------------------------------------------------
+
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+
+export OUTPUT := $(CURDIR)/$(TARGET)
+export TOPDIR := $(CURDIR)
+
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
+                $(foreach dir,$(GRAPHICS),$(CURDIR)/$(dir))
+
+export DEPSDIR := $(CURDIR)/$(BUILD)
+
+CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+
+PICAFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
+SHLISTFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
+
+GFXFILES := $(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
+
+BINFILES :=
+
+ifeq ($(strip $(CPPFILES)),)
+export LD := $(CC)
+else
+export LD := $(CXX)
+endif
+
+ifeq ($(GFXBUILD),$(BUILD))
+export T3XFILES := $(GFXFILES:.t3s=.t3x)
+else
+export ROMFS_T3XFILES := $(patsubst %.t3s,$(GFXBUILD)/%.t3x,$(GFXFILES))
+export T3XHFILES := $(patsubst %.t3s,$(BUILD)/%.h,$(GFXFILES))
+endif
+
+export OFILES_SOURCES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+
+export OFILES_BIN := $(PICAFILES:.v.pica=.shbin.o) \
+                     $(SHLISTFILES:.shlist=.shbin.o) \
+                     $(addsuffix .o,$(T3XFILES))
+
+export OFILES := $(OFILES_BIN) $(OFILES_SOURCES)
+
+export HFILES := $(PICAFILES:.v.pica=_shbin.h) \
+                 $(SHLISTFILES:.shlist=_shbin.h) \
+                 $(GFXFILES:.t3s=.h)
+
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+                  $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+                  -I$(CURDIR)/$(BUILD)
+
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+export _3DSXDEPS := $(if $(NO_SMDH),,$(OUTPUT).smdh)
+
+ifeq ($(strip $(ICON)),)
+icons := $(wildcard *.png)
+ifneq (,$(findstring $(TARGET).png,$(icons)))
+export APP_ICON := $(TOPDIR)/$(TARGET).png
+else
+ifneq (,$(findstring icon.png,$(icons)))
+export APP_ICON := $(TOPDIR)/icon.png
+endif
+endif
+else
+export APP_ICON := $(TOPDIR)/$(ICON)
+endif
+
+ifeq ($(strip $(NO_SMDH)),)
+export _3DSXFLAGS += --smdh=$(CURDIR)/$(TARGET).smdh
+endif
+
+ifneq ($(ROMFS),)
+export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
+endif
+
+.PHONY: all clean
+
+all: $(BUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+$(BUILD):
+	@mkdir -p $@
+
+ifneq ($(DEPSDIR),$(BUILD))
+$(DEPSDIR):
+	@mkdir -p $@
+endif
+
+clean:
+	@echo clean ...
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf
+
+$(GFXBUILD)/%.t3x $(BUILD)/%.h : %.t3s
+	@echo $(notdir $<)
+	@tex3ds -i $< -H $(BUILD)/$*.h -d $(DEPSDIR)/$*.d -o $(GFXBUILD)/$*.t3x
+
+else
+
+# Generation du programme
+$(OUTPUT).3dsx : $(OUTPUT).elf $(_3DSXDEPS)
+
+$(OFILES_SOURCES) : $(HFILES)
+
+$(OUTPUT).elf : $(OFILES)
+
+%.bin.o %_bin.h : %.bin
+	@echo $(notdir $<)
+	@$(bin2o)
+
+.PRECIOUS : %.t3x %.shbin
+
+%.t3x.o %_t3x.h : %.t3x
+	$(SILENTMSG) $(notdir $<)
+	$(bin2o)
+
+%.shbin.o %_shbin.h : %.shbin
+	$(SILENTMSG) $(notdir $<)
+	$(bin2o)
+
+-include $(DEPSDIR)/*.d
+
+endif
