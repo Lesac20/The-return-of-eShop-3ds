@@ -1,0 +1,29 @@
+
+name: Devkit Online - Nintendo 3DS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    container:
+      image: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Recuperer le projet
+        uses: actions/checkout@v4
+
+      - name: Compiler le projet 3DS
+        run: make
+
+      - name: Recuperer le fichier compile
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-3DS
+          path: |
+            **/*.3dsx
+            **/*.cia
+          if-no-files-found: warn
+          
