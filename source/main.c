@@ -3,6 +3,9 @@
 #include <citro2d.h>
 #include <citro3d.h>
 #include <stdio.h>
+#include <string.h>
+
+#define CATEGORY_COUNT 6
 
 #define COLOR_BG       C2D_Color32(12, 24, 55, 255)
 #define COLOR_PANEL    C2D_Color32(24, 48, 91, 255)
@@ -11,19 +14,17 @@
 #define COLOR_LIGHT    C2D_Color32(185, 210, 240, 255)
 #define COLOR_BLUE     C2D_Color32(40, 130, 230, 255)
 
-#define CATEGORY_COUNT 7
-
 static const char *categories[CATEGORY_COUNT] = {
-    "Nouveautes Revival",
-    "Populaires",
-    "Categories",
-    "GameBrew / Homebrews",
-    "Recherche",
-    "Recommandations",
+    "Jeux 3DS",
+    "Homebrews",
+    "Mises a jour",
+    "DLC",
+    "Applications",
     "Favoris"
 };
 
 static int selectedCategory = 0;
+static int selectedItem = 0;
 static bool showInfo = false;
 
 static C3D_RenderTarget *topScreen;
@@ -55,7 +56,7 @@ static void drawTopScreen(void)
              "THE RETURN OF ESHOP");
 
     drawText(20, 42, 0.45f, COLOR_WHITE,
-             "Le retour de la boutique Nintendo 3DS");
+             "Nintendo 3DS Digital Store");
 
     C2D_DrawRectSolid(18, 85, 0, 364, 112, COLOR_PANEL);
 
@@ -63,10 +64,10 @@ static void drawTopScreen(void)
              categories[selectedCategory]);
 
     drawText(30, 135, 0.45f, COLOR_LIGHT,
-             "Bienvenue dans votre nouvelle boutique !");
+             "Bienvenue dans votre boutique !");
 
     drawText(30, 158, 0.4f, COLOR_LIGHT,
-             "Prototype 0.2 - Demonstration");
+             "Catalogue en preparation");
 
     if (showInfo)
     {
@@ -74,7 +75,7 @@ static void drawTopScreen(void)
                           COLOR_SELECTED);
 
         drawText(25, 211, 0.35f, COLOR_WHITE,
-                 "A : Fermer les informations");
+                 "A : Ouvrir / fermer la fiche");
     }
 }
 
@@ -83,24 +84,24 @@ static void drawBottomScreen(void)
     C2D_TargetClear(bottomScreen, COLOR_BG);
     C2D_SceneBegin(bottomScreen);
 
-    drawText(12, 10, 0.55f, COLOR_WHITE, "MENU");
+    drawText(12, 10, 0.55f, COLOR_WHITE, "CATALOGUE");
 
     for (int i = 0; i < CATEGORY_COUNT; i++)
     {
-        float y = 38.0f + (float)i * 27.0f;
+        float y = 38.0f + (float)i * 29.0f;
 
         u32 color = (i == selectedCategory)
                     ? COLOR_SELECTED
                     : COLOR_PANEL;
 
-        C2D_DrawRectSolid(8, y, 0, 304, 23, color);
+        C2D_DrawRectSolid(8, y, 0, 304, 25, color);
 
-        drawText(16, y + 5, 0.4f, COLOR_WHITE,
+        drawText(16, y + 6, 0.4f, COLOR_WHITE,
                  categories[i]);
     }
 
-    drawText(10, 228, 0.3f, COLOR_LIGHT,
-             "START : Quitter");
+    drawText(10, 222, 0.3f, COLOR_LIGHT,
+             "A: Selection   START: Quitter");
 }
 
 int main(void)
@@ -158,9 +159,9 @@ int main(void)
             touchPosition touch;
             hidTouchRead(&touch);
 
-            if (touch.py >= 38 && touch.py < 227)
+            if (touch.py >= 38 && touch.py < 212)
             {
-                int index = (touch.py - 38) / 27;
+                int index = (touch.py - 38) / 29;
 
                 if (index >= 0 && index < CATEGORY_COUNT)
                 {
