@@ -1,0 +1,32 @@
+
+{
+  "schema_version": 1,
+  "catalog_name": "The Return of eShop",
+  "categories": [
+    {
+      "id": "games",
+      "name": "Jeux 3DS",
+      "items": []
+    },
+    {
+      "id": "homebrew",
+      "name": "Homebrews",
+      "items": []
+    },
+    {
+      "id": "updates",
+      "name": "Mises à jour",
+      "items": []
+    },
+    {
+      "id": "dlc",
+      "name": "DLC",
+      "items": []
+    },
+    {
+      "id": "apps",
+      "name": "Applications",
+      "items": []
+    }
+  ]
+}
